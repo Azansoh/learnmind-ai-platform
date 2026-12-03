@@ -1,12 +1,22 @@
 import User from "../models/user.js";
 
+const isProduction = process.env.NODE_ENV === "production";
+
+// The cookie must be available to every /api route, not just /api/auth/*.
+// Express does not add a Path attribute by default, so the browser would
+// scope it to /api/auth and never send it to /api/courses.
+const baseCookieOptions = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: isProduction ? "none" : "lax",
+  path: "/",
+};
+
 const sendToken = (user, statusCode, res) => {
   const token = user.generateToken();
 
   res.cookie("token", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    ...baseCookieOptions,
     maxAge: 30 * 24 * 60 * 60 * 1000,
   });
 
@@ -73,7 +83,7 @@ export const getMe = async (req, res) => {
 
 export const logout = async (req, res) => {
   res.cookie("token", "", {
-    httpOnly: true,
+    ...baseCookieOptions,
     expires: new Date(0),
   });
   res.status(200).json({ message: "Logged out" });

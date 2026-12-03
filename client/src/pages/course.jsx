@@ -22,10 +22,12 @@ function Course() {
   const [loading, setLoading] = useState(true);
   const [unenrolling, setUnenrolling] = useState(false);
   const [showUnenrollConfirm, setShowUnenrollConfirm] = useState(false);
+  const [enrollmentError, setEnrollmentError] = useState(false);
   const toast = useToast();
 
   const fetchData = async () => {
     setLoading(true);
+    setEnrollmentError(false);
     try {
       const courseRes = await api.get(`/courses/${id}`);
       setCourse(courseRes.data);
@@ -42,7 +44,10 @@ function Course() {
             : [];
           setCompletedLessonIds(ids);
         }
-      } catch {
+      } catch (err) {
+        // A failed check must not be shown as "not enrolled".
+        console.error("Failed to check enrollment:", err);
+        setEnrollmentError(true);
         setEnrollment(null);
       }
     } catch (err) {
@@ -229,7 +234,7 @@ function Course() {
       )}
 
       {/* Enroll Banner if not enrolled */}
-      {!enrollment && (
+      {!enrollment && !enrollmentError && (
         <div className="rounded-2xl bg-slate-900/80 p-6 border border-slate-800/80 shadow-lg backdrop-blur-sm text-center">
           <p className="text-slate-400 mb-4 text-sm font-medium">
             You are not enrolled in this course yet.
@@ -240,6 +245,21 @@ function Course() {
           >
             <FaBookOpen className="text-sm" />
             Enroll in Course
+          </button>
+        </div>
+      )}
+
+      {/* Failed enrollment check: never offer Enroll until we know the state */}
+      {enrollmentError && (
+        <div className="rounded-2xl bg-slate-900/80 p-6 border border-slate-800/80 shadow-lg backdrop-blur-sm text-center">
+          <p className="text-slate-400 mb-4 text-sm font-medium">
+            Couldn't check your enrollment. Please sign in again or retry.
+          </p>
+          <button
+            onClick={fetchData}
+            className="inline-flex items-center gap-2 rounded-xl bg-slate-800 hover:bg-indigo-600 border border-slate-700/60 px-6 py-3 font-semibold text-white transition-all"
+          >
+            Retry
           </button>
         </div>
       )}

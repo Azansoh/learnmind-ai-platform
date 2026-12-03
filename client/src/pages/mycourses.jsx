@@ -24,19 +24,35 @@ function MyCourses() {
 
   const fetchData = async () => {
     setLoading(true);
-    try {
-      const [enrolledRes, allRes] = await Promise.all([
-        api.get("/courses/my-courses"),
-        api.get("/courses"),
-      ]);
-      setCourses(enrolledRes.data);
-      setAllCourses(allRes.data);
-    } catch (err) {
-      console.error("Failed to fetch courses:", err);
-      toast.error("Failed to load courses. Please try again.");
-    } finally {
-      setLoading(false);
+
+    // Keep the two requests independent: a failed auth call must not hide
+    // the public course catalog.
+    const [enrolled, available] = await Promise.allSettled([
+      api.get("/courses/my-courses"),
+      api.get("/courses"),
+    ]);
+
+    if (enrolled.status === "fulfilled") {
+      setCourses(enrolled.value.data);
+    } else {
+      console.error("Failed to fetch enrolled courses:", enrolled.reason);
+      toast.error(
+        enrolled.reason?.response?.status === 401
+          ? "Please sign in again to view your courses."
+          : "Failed to load your enrolled courses."
+      );
+      setCourses([]);
     }
+
+    if (available.status === "fulfilled") {
+      setAllCourses(available.value.data);
+    } else {
+      console.error("Failed to fetch available courses:", available.reason);
+      toast.error("Failed to load available courses.");
+      setAllCourses([]);
+    }
+
+    setLoading(false);
   };
 
   useEffect(() => {

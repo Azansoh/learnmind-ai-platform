@@ -11,7 +11,7 @@ const sortLessons = (course) =>
   );
 
 const getCompletedIds = (enrollment) =>
-  enrollment ? enrollment.completedLessons.map((id) => id.toString()) : [];
+  enrollment?.completedLessons?.map((id) => id.toString()) || [];
 
 export const getAllCourses = async (req, res, next) => {
   try {
@@ -37,13 +37,19 @@ export const getCourseById = async (req, res, next) => {
 export const getMyCourses = async (req, res, next) => {
   try {
     const enrollments = await Enrollment.find({ user: req.user._id }).populate("course");
-    const courses = enrollments.map((e) => ({
-      ...e.course.toObject(),
-      progress: e.progress,
-      enrollmentId: e._id,
-      completedLessons: e.completedLessons.length,
-      completedLessonIds: getCompletedIds(e),
-    }));
+    const courses = enrollments
+      // A reseed/deleted course can leave an enrollment with no populated
+      // course. Skip those instead of crashing the whole request.
+      .filter((e) => e.course)
+      .map((e) => ({
+        ...e.course.toObject(),
+        progress: e.progress,
+        enrollmentId: e._id,
+        completedLessons: Array.isArray(e.completedLessons)
+          ? e.completedLessons.length
+          : 0,
+        completedLessonIds: getCompletedIds(e),
+      }));
     res.json(courses);
   } catch (error) {
     next(error);

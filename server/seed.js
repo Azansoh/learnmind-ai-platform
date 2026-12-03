@@ -71,9 +71,17 @@ async function seed() {
   try {
     await mongoose.connect(process.env.MONGO_URI);
     console.log("Connected to MongoDB");
-    await Course.deleteMany({});
-    console.log("Cleared existing courses");
-    await Course.insertMany(courses);
+    // Upsert by title so existing course IDs (and the enrollments that
+    // reference them) stay valid when the seed is re-run.
+    await Course.bulkWrite(
+      courses.map((c) => ({
+        updateOne: {
+          filter: { title: c.title },
+          update: { $set: c },
+          upsert: true,
+        },
+      }))
+    );
     console.log(`Seeded ${courses.length} courses with lessons`);
     process.exit(0);
   } catch (error) {
